@@ -210,6 +210,29 @@ class base32 {
     if (!regex.hasMatch(b32str)) {
       return false;
     }
+    // Crockford dashes are ignored, they carry no data.
+    final s =
+        encoding == Encoding.crockford ? b32str.replaceAll('-', '') : b32str;
+    // '=' may only appear as trailing padding.
+    var dataLength = s.indexOf('=');
+    if (dataLength == -1) {
+      dataLength = s.length;
+    }
+    final paddingLength = s.length - dataLength;
+    if (s.substring(dataLength).replaceAll('=', '').isNotEmpty) {
+      return false;
+    }
+    // 3 and 6 characters in the last group cannot be produced by an encoder and
+    // would make the decoder silently drop the byte they carry. (A single
+    // trailing character is tolerated, see the "decodes successfully" tests.)
+    final remain = dataLength % 8;
+    if (remain == 3 || remain == 6) {
+      return false;
+    }
+    // There can't be more padding than needed to complete the last group.
+    if (paddingLength > (8 - remain) % 8) {
+      return false;
+    }
     return true;
   }
 

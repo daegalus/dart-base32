@@ -231,4 +231,45 @@ void main() {
       expect(decoded, equals('colorful-lines'));
     });
   });
+
+  group('[Malformed input]', () {
+    for (final input in [
+      'AAA', // 3 characters in last group would lose a byte
+
+      'AAAAAA',
+      'AAAAAAAAAAA',
+      'M=Y=====', // padding in the middle
+      'AAAAAAAA=', // padding after a complete group
+      'MY=======', // too much padding
+    ]) {
+      test('decode("$input") throws FormatException', () {
+        expect(() => base32.decode(input), throwsFormatException);
+        expect(base32.isValid(input), isFalse);
+      });
+    }
+
+    for (final encoding in [
+      Encoding.crockford,
+      Encoding.zbase32,
+    ]) {
+      test('unpadded $encoding rejects an incomplete last group', () {
+        final valid = base32.encodeString('foobar', encoding: encoding);
+        expect(base32.decodeAsString(valid, encoding: encoding), 'foobar');
+        expect(
+            () => base32.decode('${valid}y'.replaceAll('y', '0'),
+                encoding: encoding),
+            throwsFormatException);
+      });
+    }
+
+    test('valid inputs of every length still decode', () {
+      for (final encoding in Encoding.values) {
+        for (var n = 0; n < 20; n++) {
+          final s = 'x' * n;
+          final encoded = base32.encodeString(s, encoding: encoding);
+          expect(base32.decodeAsString(encoded, encoding: encoding), s);
+        }
+      }
+    });
+  });
 }
